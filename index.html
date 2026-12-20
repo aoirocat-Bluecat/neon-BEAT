@@ -57,25 +57,111 @@
 
   #yt-wrapper {
     position: fixed;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
+    z-index: 120;
+    width: 200px;
+    height: 112px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: 10px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1.5px solid rgba(0, 245, 255, 0.55);
+    background: #000;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.72);
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transition: width 0.2s ease, height 0.2s ease, top 0.2s ease, bottom 0.2s ease, right 0.2s ease, left 0.2s ease, transform 0.2s ease;
+  }
+  #yt-wrapper.yt-idle {
+    width: 200px;
+    height: 112px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: 10px;
+    opacity: 0.92;
+  }
+  #yt-wrapper.yt-wait {
+    width: min(88vw, 320px);
+    height: min(49.5vw, 180px);
+    top: 44%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    z-index: 160;
+    border: 2px solid var(--cyan);
+    box-shadow: 0 0 28px rgba(0, 245, 255, 0.55);
+  }
+  #yt-wrapper.yt-mini-tr {
+    width: 200px;
+    height: 112px;
+    top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+    right: 8px;
+    bottom: auto;
+    left: auto;
+    z-index: 28;
+    opacity: 0.92;
+  }
+  #yt-wrapper.yt-mini-br {
+    width: 200px;
+    height: 112px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: 8px;
+    top: auto;
+    left: auto;
+    z-index: 28;
+    opacity: 0.92;
+  }
+  #yt-player-container,
+  #yt-wrapper iframe {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border: none;
+  }
+  .yt-status-bar {
+    margin-top: 7px;
+    padding: 6px 9px;
+    border-radius: 9px;
+    background: rgba(0, 245, 255, 0.08);
+    border: 1px solid rgba(0, 245, 255, 0.28);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cyan);
     display: flex;
     align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    opacity: 0;
-    transition: opacity 0.3s ease;
+    justify-content: space-between;
+    gap: 6px;
   }
-  #yt-wrapper.visible {
-    opacity: 0.34;
+  .yt-status-bar.err {
+    background: rgba(255, 59, 92, 0.14);
+    border-color: rgba(255, 59, 92, 0.55);
+    color: #ff8fa3;
   }
-  #yt-player-container {
-    width: 100vw;
-    height: 56.25vw;
-    min-height: 100dvh;
-    min-width: 177.77dvh;
-    pointer-events: none;
+  #yt-wait-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: max(22px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+    background: rgba(5, 8, 20, 0.88);
+    backdrop-filter: blur(6px);
+    text-align: center;
+  }
+  #yt-wait-overlay.active {
+    display: flex;
+  }
+  .yt-wait-top {
+    max-width: 360px;
+  }
+  .yt-wait-bottom {
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
   /* ===== STRICT VISIBILITY MANAGEMENT ===== */
@@ -808,10 +894,15 @@
         <button class="btn-cyan" id="btn-load-yt">読込</button>
       </div>
       <div class="row" style="margin-top:8px;">
+        <button class="btn-outline" style="font-size:11px;padding:7px 10px;" id="btn-load-yt-test">🧪 テスト動画読込</button>
         <button class="btn-outline" style="font-size:11px;padding:7px 10px;" id="btn-load-local-trigger">📂 音声ファイル(MP3/WAV)</button>
         <input type="file" id="input-local-audio" accept="audio/*" style="display:none;">
         <button class="btn-outline" style="font-size:11px;padding:7px 10px;" id="btn-load-showcase">⚡ デモ曲＆全21種譜面</button>
         <button class="btn-outline" style="font-size:11px;padding:7px 10px;" id="btn-new-chart">＋ 空譜面</button>
+      </div>
+      <div class="yt-status-bar" id="yt-status-bar">
+        <span id="yt-status-text">YouTube API: 初期化中...</span>
+        <button class="btn-outline" style="padding:3px 7px;font-size:10px;" id="btn-yt-preview-play">🔊 音出し確認</button>
       </div>
       <div class="song-box">
         <div class="flex-1" style="min-width:0;">
@@ -896,8 +987,25 @@
         <div class="hud-score" id="hud-score">0000000</div>
         <div class="hud-acc" id="hud-acc">100.00%</div>
       </div>
+      <button class="btn-pause" id="btn-yt-resync" style="display:none;font-size:11px;padding:7px 9px;" title="音出し/再同期">🔊</button>
+      <button class="btn-pause" id="btn-yt-pos" style="display:none;font-size:11px;padding:7px 9px;" title="ミニ画面位置切替">↕</button>
       <button class="btn-pause" id="btn-pause">❚❚</button>
     </div>
+  </div>
+</div>
+
+<!-- YouTube再生待機オーバーレイ（スマホ自動再生ブロック回避用） -->
+<div id="yt-wait-overlay">
+  <div class="yt-wait-top">
+    <div style="font-size:17px;font-weight:900;color:var(--cyan);">🎵 YouTube再生待機中</div>
+    <div style="font-size:12px;color:var(--dim);margin-top:4px;line-height:1.45;">
+      スマホの自動再生制限で音が止まっている場合は、中央のYouTube動画または下の「🔊 再生＆音出し」をタップしてください。<br>再生が始まると自動でゲームがスタートします！
+    </div>
+    <div class="yt-status-bar" id="yt-wait-status" style="margin-top:8px;justify-content:center;">状態: 準備中...</div>
+  </div>
+  <div class="yt-wait-bottom">
+    <button class="btn-pink" style="padding:13px;font-size:15px;" id="btn-yt-force-play">🔊 再生＆音出しスタート</button>
+    <button class="btn-outline" style="padding:10px;" id="btn-yt-wait-cancel">← 戻る</button>
   </div>
 </div>
 
@@ -1368,20 +1476,107 @@ document.addEventListener('DOMContentLoaded', () => {
   let ytPlayer = null;
   let ytReady = false;
   let pendingYtId = null;
+  let ytMiniPos = 'tr'; // 'tr' | 'br'
+  let ytClockAnchorSong = 0;
+  let ytClockAnchorPerf = 0;
+  let ytIsPlaying = false;
 
-  window.onYouTubeIframeAPIReady = function() {
+  const YT_ERR_MAP = {
+    2: 'エラー2: 無効な動画IDです',
+    5: 'エラー5: HTML5プレーヤーエラー',
+    100: 'エラー100: 動画が見つかりません（削除・非公開）',
+    101: 'エラー101: 投稿者により外部サイト埋め込み禁止です',
+    150: 'エラー150: 投稿者により外部サイト埋め込み禁止です',
+    153: 'エラー153: 参照元(origin)エラーです'
+  };
+
+  function setYtStatus(msg, isErr = false) {
+    const bar = $('yt-status-bar');
+    const txt = $('yt-status-text');
+    const wbar = $('yt-wait-status');
+    if (txt) txt.textContent = msg;
+    if (bar) bar.classList.toggle('err', isErr);
+    if (wbar) {
+      wbar.textContent = msg;
+      wbar.classList.toggle('err', isErr);
+    }
+  }
+
+  function setYtWrapperMode(mode) {
+    const w = $('yt-wrapper');
+    w.classList.remove('yt-idle', 'yt-wait', 'yt-mini-tr', 'yt-mini-br');
+    if (mode === 'wait') w.classList.add('yt-wait');
+    else if (mode === 'mini') w.classList.add(ytMiniPos === 'tr' ? 'yt-mini-tr' : 'yt-mini-br');
+    else w.classList.add('yt-idle');
+  }
+
+  function initYouTubePlayer() {
+    if (ytPlayer || typeof YT === 'undefined' || !YT.Player) return;
+    const pVars = {
+      playsinline: 1,
+      autoplay: 0,
+      controls: 1,
+      rel: 0,
+      modestbranding: 1,
+      enablejsapi: 1
+    };
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      pVars.origin = location.origin;
+    }
     ytPlayer = new YT.Player('yt-player-container', {
-      height: '360', width: '640', videoId: '',
-      playerVars: { playsinline: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0 },
+      height: '180',
+      width: '320',
+      videoId: pendingYtId || 'M7lc1UVf-VE',
+      playerVars: pVars,
       events: {
         onReady: () => {
           ytReady = true;
-          if (pendingYtId) { ytPlayer.cueVideoById(pendingYtId); pendingYtId = null; }
+          setYtStatus('YouTube API: 準備完了（音出しOK）');
+          if (pendingYtId) {
+            ytPlayer.cueVideoById(pendingYtId);
+            pendingYtId = null;
+          }
         },
-        onStateChange: () => syncYouTubeMeta()
+        onStateChange: (ev) => {
+          const st = ev.data;
+          if (st === YT.PlayerState.PLAYING) {
+            ytIsPlaying = true;
+            ytClockAnchorSong = ytPlayer.getCurrentTime ? (ytPlayer.getCurrentTime() || 0) : 0;
+            ytClockAnchorPerf = performance.now();
+            setYtStatus('YouTube: ▶ 再生中');
+            syncYouTubeMeta();
+            if (PlayEngine.running && PlayEngine.waitingYt) {
+              PlayEngine.onYouTubePlayingStarted();
+            }
+          } else if (st === YT.PlayerState.PAUSED) {
+            ytIsPlaying = false;
+            setYtStatus('YouTube: ❚❚ 一時停止');
+          } else if (st === YT.PlayerState.BUFFERING) {
+            ytIsPlaying = false;
+            setYtStatus('YouTube: ⏳ バッファリング中...');
+          } else if (st === YT.PlayerState.CUED) {
+            ytIsPlaying = false;
+            setYtStatus('YouTube: 動画準備完了');
+            syncYouTubeMeta();
+          } else if (st === YT.PlayerState.ENDED) {
+            ytIsPlaying = false;
+            setYtStatus('YouTube: 再生終了');
+          }
+        },
+        onError: (ev) => {
+          ytIsPlaying = false;
+          const msg = YT_ERR_MAP[ev.data] || `YouTubeエラー (${ev.data})`;
+          setYtStatus(msg, true);
+          showToast(msg);
+        }
       }
     });
-  };
+  }
+
+  window.onYouTubeIframeAPIReady = initYouTubePlayer;
+  if (typeof YT !== 'undefined' && YT.Player) initYouTubePlayer();
+  setYtWrapperMode('idle');
+
   function syncYouTubeMeta() {
     if (!ytReady || !ytPlayer || !currentChart || !currentChart.youtubeId) return;
     try {
@@ -1400,8 +1595,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!id) return;
     if (ytReady && ytPlayer && ytPlayer.cueVideoById) {
       ytPlayer.cueVideoById(id);
-      setTimeout(syncYouTubeMeta, 700);
-    } else pendingYtId = id;
+      setYtStatus(`YouTube: 動画読込中 (${id})...`);
+      setTimeout(syncYouTubeMeta, 800);
+    } else {
+      pendingYtId = id;
+      setYtStatus('YouTube API読込待機中...');
+    }
   }
 
   const MusicSource = {
@@ -1417,7 +1616,16 @@ document.addEventListener('DOMContentLoaded', () => {
         localAudioEl.currentTime = fromSec;
         localAudioEl.play().catch(() => {});
       } else if (m === 'yt') {
-        if (ytReady && ytPlayer) { ytPlayer.seekTo(fromSec, true); ytPlayer.playVideo(); }
+        if (ytReady && ytPlayer) {
+          try {
+            if (ytPlayer.unMute) ytPlayer.unMute();
+            if (ytPlayer.setVolume) ytPlayer.setVolume(100);
+            if (ytPlayer.seekTo) ytPlayer.seekTo(fromSec, true);
+            if (ytPlayer.playVideo) ytPlayer.playVideo();
+            ytClockAnchorSong = fromSec;
+            ytClockAnchorPerf = performance.now();
+          } catch (e) {}
+        }
       } else {
         DemoSynth.bpm = currentChart ? currentChart.bpm : 144;
         DemoSynth.start(fromSec);
@@ -1425,13 +1633,30 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     pause() {
       DemoSynth.stop();
+      ytIsPlaying = false;
       try { localAudioEl.pause(); } catch (e) {}
       if (ytReady && ytPlayer && ytPlayer.pauseVideo) { try { ytPlayer.pauseVideo(); } catch (e) {} }
     },
     getTime() {
       const m = this.mode();
       if (m === 'local') return localAudioEl.currentTime || 0;
-      if (m === 'yt') return (ytReady && ytPlayer && ytPlayer.getCurrentTime) ? (ytPlayer.getCurrentTime() || 0) : 0;
+      if (m === 'yt') {
+        if (!ytReady || !ytPlayer || !ytPlayer.getCurrentTime) return ytClockAnchorSong;
+        const raw = ytPlayer.getCurrentTime() || 0;
+        if (!ytIsPlaying) {
+          ytClockAnchorSong = raw;
+          ytClockAnchorPerf = performance.now();
+          return raw;
+        }
+        const now = performance.now();
+        const pred = ytClockAnchorSong + (now - ytClockAnchorPerf) / 1000;
+        if (Math.abs(raw - pred) >= 0.08) {
+          ytClockAnchorSong = raw;
+          ytClockAnchorPerf = now;
+          return raw;
+        }
+        return pred;
+      }
       return DemoSynth.getTime();
     }
   };
@@ -1599,7 +1824,7 @@ document.addEventListener('DOMContentLoaded', () => {
    * 5. PLAY ENGINE
    * ========================================================= */
   const PlayEngine = {
-    running: false, paused: false, songTime: 0, lastMs: 0, freezeTime: null,
+    running: false, paused: false, waitingYt: false, songTime: 0, lastMs: 0, freezeTime: null,
     notes: [], effects: [], score: 0, maxPossible: 1, combo: 0, maxCombo: 0, life: 100,
     counts: { perfect: 0, great: 0, good: 0, miss: 0 },
     judgeText: '', judgeColor: '#00f5ff', judgeSub: '', judgeTimer: 0,
@@ -1609,7 +1834,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     start(fromSec = 0) {
       stopAll();
-      this.running = true; this.paused = false; this.songTime = fromSec; this.lastMs = performance.now(); this.freezeTime = null;
+      this.running = true; this.paused = false; this.waitingYt = false;
+      this.songTime = fromSec; this.lastMs = performance.now(); this.freezeTime = null;
       this.pointers.clear(); this.keysDown = [false, false, false, false];
       this.laneFlash = [0, 0, 0, 0]; this.particles = []; this.rings = [];
       this.effects = currentChart.effects.map(e => ({ ...e }));
@@ -1630,17 +1856,49 @@ document.addEventListener('DOMContentLoaded', () => {
       this.judgeTimer = 0;
       $('play-fx-hud').innerHTML = '';
       $('hud-title').textContent = currentChart.title;
-      $('yt-wrapper').classList.toggle('visible', settings.showYtBg && MusicSource.mode() === 'yt');
+      const isYt = MusicSource.mode() === 'yt';
+      $('btn-yt-resync').style.display = isYt ? 'inline-block' : 'none';
+      $('btn-yt-pos').style.display = isYt ? 'inline-block' : 'none';
       this.updateHUD();
+
+      // ユーザー操作の同期イベント内で即座に再生を試行
       MusicSource.play(fromSec);
+
+      if (isYt) {
+        const st = (ytReady && ytPlayer && ytPlayer.getPlayerState) ? ytPlayer.getPlayerState() : -1;
+        if (st === 1) {
+          this.waitingYt = false;
+          $('yt-wait-overlay').classList.remove('active');
+          setYtWrapperMode('mini');
+        } else {
+          this.waitingYt = true;
+          $('yt-wait-overlay').classList.add('active');
+          setYtWrapperMode('wait');
+        }
+      } else {
+        $('yt-wait-overlay').classList.remove('active');
+        setYtWrapperMode('idle');
+      }
+
       this.resize();
       rafId = requestAnimationFrame((ts) => this.loop(ts));
     },
 
+    onYouTubePlayingStarted() {
+      this.waitingYt = false;
+      this.lastMs = performance.now();
+      $('yt-wait-overlay').classList.remove('active');
+      setYtWrapperMode('mini');
+      showToast('▶ YouTube音声と同期スタート！');
+    },
+
     stop() {
-      this.running = false; this.paused = false; this.pointers.clear();
+      this.running = false; this.paused = false; this.waitingYt = false; this.pointers.clear();
       MusicSource.pause();
-      $('yt-wrapper').classList.remove('visible');
+      $('yt-wait-overlay').classList.remove('active');
+      $('btn-yt-resync').style.display = 'none';
+      $('btn-yt-pos').style.display = 'none';
+      setYtWrapperMode('idle');
       $('play-fx-hud').innerHTML = '';
     },
     pause() {
@@ -1877,7 +2135,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!this.running) return;
       const dt = Math.min(0.05, (ts - this.lastMs) / 1000);
       this.lastMs = ts;
-      if (!this.paused) {
+      if (!this.paused && !this.waitingYt) {
         const raw = MusicSource.getTime();
         this.songTime = raw - ((currentChart.offsetMs || 0) + settings.offsetMs) / 1000;
         this.update(dt);
@@ -1885,6 +2143,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const dur = currentChart.duration || 50;
         $('play-progress').style.width = clamp((this.songTime / dur) * 100, 0, 100) + '%';
         if (this.songTime >= dur + 1.5) { this.finish(); return; }
+      } else if (this.waitingYt) {
+        this.render();
       }
       rafId = requestAnimationFrame((nt) => this.loop(nt));
     },
@@ -2931,23 +3191,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('btn-load-yt').onclick = () => loadYouTube($('input-yt-url').value);
   $('btn-ag-yt-load').onclick = () => loadYouTube($('ag-yt-url').value);
-
-  const handleLocalFile = async (file) => {
-    if (!file) return;
-    localAudioName = file.name;
-    if (localAudioUrl) URL.revokeObjectURL(localAudioUrl);
-    localAudioUrl = URL.createObjectURL(file);
-    localAudioEl.src = localAudioUrl;
-    $('ag-file-status').textContent = `デコード中: ${file.name}...`;
-    try {
-      const buf = await file.arrayBuffer();
-      localAudioBuffer = await ensureAudio().decodeAudioData(buf);
-      currentChart.useLocalAudio = true; currentChart.youtubeId = '';
-      currentChart.title = file.name.replace(/\.[^.]+$/, '');
-      currentChart.duration = Math.ceil(localAudioBuffer.duration);
-      $('ag-file-status').textContent = `解析可能: ${file.name} (${localAudioBuffer.duration.toFixed(1)}秒)`;
-      updateHomeInfo(); showToast('音声ファイルを読み込みました！');
-    } catch (e) { $('ag-file-status').textContent = 'デコードに失敗しました'; showToast('音声ファイルの読み込みに失敗しました'); }
+  $('btn-load-yt-test').onclick = () => {
+    loadYouTube('K4DyBUG242c');
+    showToast('埋め込み許可済みテスト曲(NCS)をロードしました');
+  };
+  $('btn-yt-preview-play').onclick = () => {
+    if (!currentChart.youtubeId) {
+      showToast('先にYouTube動画またはテスト動画を読み込んでください');
+      return;
+    }
+    MusicSource.play(0);
+    showToast('YouTube音出しテスト中...');
+  };
+  $('btn-yt-force-play').onclick = () => {
+    MusicSource.play(PlayEngine.songTime || 0);
+  };
+  $('btn-yt-wait-cancel').onclick = () => {
+    stopAll();
+    showScreen('home');
+    updateHomeInfo();
+  };
+  $('btn-yt-resync').onclick = () => {
+    MusicSource.play(PlayEngine.songTime || 0);
+    showToast('YouTube音声を再同期しました');
+  };
+  $('btn-yt-pos').onclick = () => {
+    ytMiniPos = ytMiniPos === 'tr' ? 'br' : 'tr';
+    setYtWrapperMode('mini');
   };
   $('btn-load-local-trigger').onclick = () => $('input-local-audio').click();
   $('btn-ag-pick-file').onclick = () => $('input-local-audio').click();
